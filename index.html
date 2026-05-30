@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mini Futebol Mobile</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: #222;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 450px; /* Limita a largura em telas grandes para parecer um celular */
+            max-height: 850px;
+            background: linear-gradient(to bottom, #1a5e1a, #27ae60);
+            border: 4px solid #fff;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        /* Placar */
+        #hud {
+            position: absolute;
+            top: 15px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            color: white;
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.6);
+            z-index: 10;
+        }
+
+        /* Elementos do Campo */
+        .line {
+            position: absolute;
+            border: 2px solid rgba(255, 255, 255, 0.5);
+        }
+
+        #goal-line {
+            top: 80px;
+            left: 10%;
+            width: 80%;
+            height: 80px;
+            border-bottom: none;
+        }
+
+        #penalty-area {
+            bottom: 0;
+            left: 15%;
+            width: 70%;
+            height: 150px;
+            border-top: 2px solid rgba(255, 255, 255, 0.5);
+        }
+
+        /* Trave/Gol */
+        #goal {
+            position: absolute;
+            top: 40px;
+            left: 15%;
+            width: 70%;
+            height: 40px;
+            border: 4px solid #fff;
+            border-bottom: none;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        /* Goleiro */
+        #gk {
+            position: absolute;
+            top: 65px;
+            left: 45%;
+            width: 40px;
+            height: 25px;
+            background-color: #e74c3c;
+            border: 2px solid #fff;
+            border-radius: 5px;
+            transition: left 0.1s linear;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        /* Bola */
+        #ball {
+            position: absolute;
+            bottom: 80px;
+            left: calc(50% - 15px);
+            width: 30px;
+            height: 30px;
+            background: radial-gradient(circle, #fff 60%, #ccc 100%);
+            border-radius: 50%;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.4);
+            cursor: grab;
+            touch-action: none;
+        }
+
+        #ball::before {
+            content: '⚽';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 20px;
+        }
+
+        /* Mensagens de Gol / Erro */
+        #message {
+            position: absolute;
+            top: 45%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            font-size: 3rem;
+            font-weight: bold;
+            color: #f1c40f;
+            text-shadow: 3px 3px 0px #000;
+            z-index: 20;
+            transition: transform 0.3s ease;
+            pointer-events: none;
+            text-align: center;
+            width: 100%;
+        }
+
+        #message.show {
+            transform: translate(-50%, -50%) scale(1);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="hud">
+            <div id="score-view">Gols: 0</div>
+            <div id="lives-view">Chances: ❤️❤️❤️</div>
+        </div>
+
+        <div id="goal-line" class="line"></div>
+        <div id="penalty-area" class="line"></div>
+
+        <div id="goal"></div>
+
+        <div id="gk"></div>
+
+        <div id="ball"></div>
+
+        <div id="message">GOL!</div>
+    </div>
+
+    <script>
+        const ball = document.getElementById('ball');
+        const gk = document.getElementById('gk');
+        const goal = document.getElementById('goal');
+        const container = document.getElementById('game-container');
+        const scoreView = document.getElementById('score-view');
+        const livesView = document.getElementById('lives-view');
+        const message = document.getElementById('message');
+
+        let score = 0;
+        let lives = 3;
+        let isGkMoving = true;
+        let gkSpeed = 3;
+        let gkDirection = 1;
+        let gkX = 45; // Em porcentagem
+
+        // Variáveis de controle do chute
+        let isDragging = false;
+        let startX, startY;
+        let ballActive = true;
+
+        // Posição inicial da bola (salva dinamicamente)
+        const initialBallBottom = 80;
+        
+        // --- Movimento do Goleiro ---
+        function moveGoleiro() {
+            if (!isGkMoving) return;
+
+            gkX += gkSpeed * gkDirection;
+            
+            // Limites das traves para o goleiro (em % da largura do container)
+            if (gkX > 75 || gkX < 15) {
+                gkDirection *= -1;
+            }
+            
+            gk.style.left = gkX + '%';
